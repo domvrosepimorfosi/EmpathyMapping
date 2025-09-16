@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Interactive Empathy Map </title>
+  <style>
+    :root{
+      /* Dark theme palette */
+      --bg:#0b1224; /* deep slate */
+      --text:#e6e9f2;
+      --muted:#9aa3b2;
+      --panel:#0f172a;
+      --card:#131b31;
+      --border:#1f2a44;
+      --accent:#22d3ee; /* cyan-400 */
+      --accent-2:#a78bfa; /* violet-400 */
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,sans-serif;background:linear-gradient(135deg,#0b1224 0%,#0f172a 60%,#0b1224 100%);color:var(--text)}
+    header{padding:20px 16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between;background:var(--panel);border-bottom:1px solid var(--border)}
+    .title{font-weight:700;font-size:clamp(18px,2.6vw,28px)}
+    .sub{color:var(--muted);font-size:14px}
+    .panel{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:8px 10px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+    select,button{background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:14px}
+    button:hover,select:hover{border-color:#334155}
+    .grid{--g:14px;display:grid;gap:var(--g);padding:16px;max-width:1200px;margin:0 auto}
+    .grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"thinks feels" "says does" "needs needs"}
+    .card{background:linear-gradient(180deg,rgba(19,27,49,.92),rgba(15,23,42,.98));border:1px solid var(--border);border-radius:16px;min-height:170px;position:relative;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+    .card h3{margin:0;padding:14px 16px 0;font-size:16px;letter-spacing:.2px;color:#c7d2fe}
+    .hint{padding:6px 16px 12px;color:var(--muted);font-size:13px}
+    .pill{position:absolute;top:12px;right:12px;padding:6px 10px;border-radius:999px;font-size:12px;background:rgba(34,211,238,.12);border:1px solid rgba(34,211,238,.35);color:#7dd3fc}
+    .content{padding:0 16px 16px;display:none}
+    .content ul{margin:8px 0 0 18px}
+    .content li{margin:6px 0}
+    .open .content{display:block}
+    .open .hint{display:none}
+    .card:focus{outline:2px solid var(--accent);outline-offset:2px}
+    .thinks{grid-area:thinks}
+    .feels{grid-area:feels}
+    .says{grid-area:says}
+    .does{grid-area:does}
+    .needs{grid-area:needs}
+    .needs .pill{background:rgba(167,139,250,.12);border-color:rgba(167,139,250,.35);color:#c4b5fd}
+    footer{max-width:1200px;margin:8px auto 24px;color:var(--muted);padding:0 16px;font-size:13px;display:flex;justify-content:center;align-items:center}
+    .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+    .no-print{ }
+
+    /* Print styles for clear document-like output */
+    @media print {
+      @page{size:A4;margin:14mm}
+      body{background:#fff;color:#000}
+      header{border:none}
+      .panel,#expandAll,#print,#lang{display:none !important}
+      .grid{max-width:100%;padding:0}
+      .card{break-inside:avoid;box-shadow:none;border:1px solid #bbb;background:#fff}
+      .pill,.hint{display:none !important}
+      .content{display:block !important}
+      .card h3{color:#000}
+      footer{color:#000;border-top:1px solid #bbb;padding-top:8px}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <div class="title" id="appTitle">Interactive Empathy Map </div>
+      <div class="sub" id="appSub">Click any quadrant to reveal insights. Switch scenarios. Empathy precedes intervention.</div>
+    </div>
+    <div class="panel" aria-label="Controls">
+      <label for="lang" class="sr-only">Language</label>
+      <select id="lang" title="Language">
+        <option value="en">English</option>
+        <option value="el">Ελληνικά</option>
+      </select>
+      <label for="scenario" class="sr-only">Scenario</label>
+      <select id="scenario"></select>
+      <button id="expandAll" class="no-print" title="Toggle all">Toggle All</button>
+      <button id="print" class="no-print">Print</button>
+    </div>
+  </header>
+
+  <main class="grid" id="grid">
+    <section class="card thinks" data-key="Thinks" tabindex="0" role="button" aria-expanded="false">
+      <h3 id="thinksLbl">Thinks</h3>
+      <div class="pill" id="pillText">click to reveal</div>
+      <div class="hint" id="thinksHint">What might be running through the student's mind?</div>
+      <div class="content"><ul></ul></div>
+    </section>
+
+    <section class="card feels" data-key="Feels" tabindex="0" role="button" aria-expanded="false">
+      <h3 id="feelsLbl">Feels</h3>
+      <div class="pill">click to reveal</div>
+      <div class="hint" id="feelsHint">Which emotions might be present?</div>
+      <div class="content"><ul></ul></div>
+    </section>
+
+    <section class="card says" data-key="Says" tabindex="0" role="button" aria-expanded="false">
+      <h3 id="saysLbl">Says</h3>
+      <div class="pill">click to reveal</div>
+      <div class="hint" id="saysHint">What words or silence do we hear?</div>
+      <div class="content"><ul></ul></div>
+    </section>
+
+    <section class="card does" data-key="Does" tabindex="0" role="button" aria-expanded="false">
+      <h3 id="doesLbl">Does</h3>
+      <div class="pill">click to reveal</div>
+      <div class="hint" id="doesHint">What observable behaviours are present?</div>
+      <div class="content"><ul></ul></div>
+    </section>
+
+    <section class="card needs" data-key="Needs" tabindex="0" role="button" aria-expanded="false">
+      <h3 id="needsLbl">Needs</h3>
+      <div class="pill">click to reveal</div>
+      <div class="hint" id="needsHint">What support might actually help?</div>
+      <div class="content"><ul></ul></div>
+    </section>
+  </main>
+
+  <footer>
+    <span>✨✍️ Created by Panagiotis Domvros, English and Drama Teacher, All Rights Reserved ✍️✨</span>
+  </footer>
+
+  <script>
+    const I18N = {
+      en: {
+        appTitle: 'Interactive Empathy Map — 5 Quadrants',
+        appSub: 'Click any quadrant to reveal insights. Switch scenarios. Empathy precedes intervention.',
+        labels: {Thinks:'Thinks', Feels:'Feels', Says:'Says', Does:'Does', Needs:'Needs'},
+        hints: {
+          Thinks: "What might be running through the student's mind?",
+          Feels: 'Which emotions might be present?',
+          Says: 'What words or silence do we hear?',
+          Does: 'What observable behaviours are present?',
+          Needs: 'What support might actually help?'
+        },
+        pill: 'click to reveal'
+      },
+      el: {
+        appTitle: 'Διαδραστικός Χάρτης Ενσυναίσθησης',
+        appSub: 'Κάνε κλικ σε ένα τεταρτημόριο για να εμφανίσεις ιδέες. Άλλαξε σενάριο. Η ενσυναίσθηση προηγείται της παρέμβασης.',
+        labels: {Thinks:'Σκέφτεται', Feels:'Νιώθει', Says:'Λέει', Does:'Κάνει', Needs:'Χρειάζεται'},
+        hints: {
+          Thinks: 'Τι μπορεί να περνά από το μυαλό του/της;',
+          Feels: 'Ποια συναισθήματα μπορεί να υπάρχουν;',
+          Says: 'Τι ακούμε (λόγια ή σιωπή);',
+          Does: 'Τι παρατηρήσιμες συμπεριφορές υπάρχουν;',
+          Needs: 'Τι υποστήριξη θα βοηθούσε πραγματικά;'
+        },
+        pill: 'κάνε κλικ για εμφάνιση'
+      }
+    };
+
+    const DATA = {
+      en: {
+        s1:{title:'Head down, refuses work',Thinks:["I don’t get this.","I’ll look stupid if I try.","What’s the point?"],Feels:["Tired, embarrassed, overwhelmed.","Hopeless."],Says:["This is boring.","I’m not doing it.","(Silence)"],Does:["Hides face, avoids eye contact.","Shrugs shoulders."],Needs:["A low-stakes entry point (one easy question).","Reassurance that mistakes are okay.","Possibly a short break."]},
+        s2:{title:'Blurts out, interrupts',Thinks:["If I don’t say it now, I’ll forget.","I need everyone to notice me.","This class moves too slowly."],Feels:["Excited, restless.","Anxious about missing a chance."],Says:["Oh! I know the answer!","Wait, let me say this!"],Does:["Calls out without raising a hand.","Talks over peers."],Needs:["A channel for energy (question collector, note-taker).","Clear structure: ‘You’ll get 1 minute at the end to share.’","Recognition for enthusiasm."]},
+        s3:{title:'Refuses group work',Thinks:["No one wants me in their group.","I do better alone.","Group work wastes time."],Feels:["Anxious, excluded, frustrated.","Protective of self-image."],Says:["I’ll just do it myself.","I don’t want to work with them."],Does:["Crosses arms, isolates desk.","Ignores invitations from peers."],Needs:["A safe, structured role in group (timer, scribe).","Option for paired work first.","Assurance of inclusion without pressure."]},
+        s4:{title:'Jokes at inappropriate times',Thinks:["I’m funny — people will like me.","If I joke, no one sees I’m lost.","I don’t want to look serious."],Feels:["Nervous, insecure.","Energised by attention."],Says:["(Side comments for laughs)","This is so dumb."],Does:["Distracts peers with asides.","Performs for laughs."],Needs:["Use humour positively (class greeter, warm-up starter).","Private check-in: ‘Are the jokes hiding confusion?’","Balanced attention: recognition when on task."]},
+        s5:{title:'Newcomer with limited language proficiency',Thinks:["I can’t understand everything.","I’ll make mistakes.","They’ll laugh at me."],Feels:["Anxious, shy.","Isolated."],Says:["I don’t know…","Can you repeat?"],Does:["Avoids speaking.","Watches peers closely."],Needs:["Visual supports & gestures.","Sentence stems & buddy pairing.","Extra wait-time before answers."]},
+        s6:{title:'Perfectionist meltdown when making an error',Thinks:["If it’s not perfect, it’s a failure.","People will judge me.","I can’t handle being wrong."],Feels:["Ashamed, tense.","Panicky."],Says:["This is ruined.","I can’t do this."],Does:["Erases work repeatedly.","Tears up paper / withdraws."],Needs:["Normalize mistakes (model your own).","Small, graded steps & specific praise.","Private reassurance & a retry plan."]},
+        s7:{title:'Chronic late arrival to class',Thinks:["It doesn’t matter if I’m late.","I always miss the bus.","I’m already in trouble, so why rush?"],Feels:["Defeated.","Defensive."],Says:["Sorry, traffic.","Whatever."],Does:["Arrives 5–10 minutes late.","Avoids eye contact on entry."],Needs:["Predictable entry routine (quiet start task).","Private conversation about barriers.","Positive reinforcement for on-time arrivals."]},
+        s8:{title:'Phone use during instruction, refuses to put it away',Thinks:["Just one message.","I’m bored.","You can’t make me."],Feels:["Compelled / FOMO (Fear Of Missing Out).","Irritated by rules."],Says:["It’s important.","I’m listening though."],Does:["Glances at lap.","Texts under desk."],Needs:["Clear, consistent phone routine.","Choice: phone caddy or face-down on desk.","Engaging, short-timed tasks."]},
+        s9:{title:'Anxiety during presentations',Thinks:["Everyone is watching me.","I’ll mess up.","They’ll laugh."],Feels:["Fearful, shaky.","Embarrassed."],Says:["I can’t.","Please don’t pick me."],Does:["Avoids eye contact.","Reads in a whisper / freezes."],Needs:["Opt-in order & warm-up reps.","Pair or small-group first, then whole class.","Sentence starters & breathing routine."]},
+        s10:{title:'Missing materials/homework repeatedly',Thinks:["I’ll get in trouble anyway.","It’s too hard at home.","I forgot."],Feels:["Overwhelmed.","Avoidant."],Says:["I lost it.","Printer broke."],Does:["Comes without notebook/pen.","No submission."],Needs:["Simple backup kits (pen/paper bin).","Chunked deadlines & planner checks.","Non-punitive catch-up slot."]}
+      },
+      el: {
+        s1:{title:'Κεφάλι κάτω, αρνείται να δουλέψει',Thinks:["Δεν το καταλαβαίνω.","Θα φανώ χαζός/ή αν προσπαθήσω.","Ποιο το νόημα;"],Feels:["Κουρασμένος/η, ντροπιασμένος/η, καταβεβλημένος/η.","Απελπισία."],Says:["Βαρετό είναι.","Δεν το κάνω.","(Σιωπή)"],Does:["Κρύβει το πρόσωπο, αποφεύγει βλεμματική επαφή.","Σηκώνει τους ώμους."],Needs:["Ένα εύκολο πρώτο βήμα (μια απλή ερώτηση).","Καθησυχασμός ότι τα λάθη είναι εντάξει.","Ίσως ένα σύντομο διάλειμμα."]},
+        s2:{title:'Πετάγεται και διακόπτει συνεχώς',Thinks:["Αν δεν το πω τώρα, θα το ξεχάσω.","Θέλω όλοι να με προσέξουν.","Το μάθημα πάει πολύ αργά."],Feels:["Ενθουσιασμένος/η, ανήσυχος/η.","Φοβάται μην χάσει την ευκαιρία."],Says:["Το ξέρω!","Περίμενε, να το πω!"],Does:["Μιλά χωρίς να σηκώνει χέρι.","Μιλά πάνω από τους άλλους."],Needs:["Κανάλι για την ενέργεια (συλλέκτης ερωτήσεων, γραμματέας).","Σαφής δομή: ‘Θα έχεις 1 λεπτό στο τέλος να μοιραστείς.’","Αναγνώριση του ενθουσιασμού."]},
+        s3:{title:'Αρνείται την ομαδική εργασία',Thinks:["Κανείς δεν με θέλει στην ομάδα.","Τα καταφέρνω καλύτερα μόνος/η.","Η ομαδική χάνει χρόνο."],Feels:["Άγχος, αίσθημα αποκλεισμού, απογοήτευση.","Προστατεύει την εικόνα του/της."],Says:["Θα το κάνω μόνος/η.","Δεν θέλω με αυτούς."],Does:["Σταυρώνει τα χέρια, απομονώνεται.","Αγνοεί προσκλήσεις των συμμαθητών."],Needs:["Ασφαλή, δομημένο ρόλο (χρονομέτρης, γραμματέας).","Δουλειά σε ζευγάρια ως ενδιάμεσο βήμα.","Διαβεβαίωση συμμετοχής χωρίς πίεση."]},
+        s4:{title:'Αστεία σε ακατάλληλες στιγμές',Thinks:["Είμαι αστείος/α — θα με συμπαθήσουν.","Με τα αστεία δεν φαίνεται ότι δυσκολεύομαι.","Δεν θέλω να δείχνω σοβαρός/ή."],Feels:["Νευρικός/ή, ανασφαλής.","Διεγείρεται από την προσοχή."],Says:["(Πλαϊνά σχόλια για γέλιο)","Τόσο χαζό είναι."],Does:["Αποσπά τους άλλους με σχόλια.","Παίρνει ρόλο ‘κωμικού’."],Needs:["Θετική χρήση του χιούμορ (υποδοχή τάξης, ζέσταμα).","Ιδιωτικό έλεγχο: ‘Κρύβουν τα αστεία δυσκολία;’","Ισορροπημένη προσοχή όταν είναι συγκεντρωμένος/η."]},
+        s5:{title:'Νέος/α μαθητής/τρια με περιορισμένη γλωσσική επάρκεια',Thinks:["Δεν καταλαβαίνω όλα.","Θα κάνω λάθη.","Θα γελάσουν."],Feels:["Άγχος, ντροπαλότητα.","Μοναξιά."],Says:["Δεν ξέρω…","Μπορείτε να επαναλάβετε;"],Does:["Αποφεύγει να μιλήσει.","Παρατηρεί στενά τους άλλους."],Needs:["Οπτικά στηρίγματα & χειρονομίες.","Πρότυπες προτάσεις & ‘buddy’.","Περισσότερος χρόνος πριν απαντήσει."]},
+        s6:{title:'Τελειομανία — «κατάρρευση» στο λάθος',Thinks:["Αν δεν είναι τέλειο, είναι αποτυχία.","Θα με κρίνουν.","Δεν αντέχω να είμαι λάθος."],Feels:["Ντροπή, ένταση.","Πανικός."],Says:["Χαλάσαν όλα.","Δεν μπορώ."],Does:["Σβήνει συνεχώς.","Σχίζει φύλλα / αποσύρεται."],Needs:["Εξομάλυνση λαθών (δείξε τα δικά σου).","Μικρά βήματα & συγκεκριμένος έπαινος.","Καθησυχασμός ιδιωτικά & σχέδιο επαναπροσπάθειας."]},
+        s7:{title:'Χρόνια καθυστερημένη άφιξη',Thinks:["Δεν πειράζει αν αργήσω.","Χάνω πάντα το λεωφορείο.","Έτσι κι αλλιώς έχω ‘τιμωρηθεί’."],Feels:["Παραίτηση.","Αμυντικότητα."],Says:["Συγγνώμη, κίνηση.","Ό,τι να ’ναι."],Does:["Φτάνει 5–10 λεπτά αργά.","Αποφεύγει βλέμματα."],Needs:["Σταθερή ρουτίνα εισόδου (ήσυχη αρχική εργασία).","Ιδιωτική συζήτηση για εμπόδια.","Θετική ενίσχυση όταν είναι στην ώρα του/της."]},
+        s8:{title:'Κινητό στο μάθημα, αρνείται να το αφήσει',Thinks:["Μόνο ένα μήνυμα.","Βαριέμαι.","Δεν μπορείς να με αναγκάσεις."],Feels:["Εξάρτηση / FOMO (Fear Of Missing Out).","Ενόχληση από τους κανόνες."],Says:["Είναι σημαντικό.","Ακούω όμως."],Does:["Κοιτάει χαμηλά στην αγκαλιά.","Στέλνει κάτω από το θρανίο."],Needs:["Σαφής, σταθερή ρουτίνα για κινητά.","Επιλογή: θήκη κινητών ή ανάποδα στο θρανίο.","Σύντομες, ελκυστικές δραστηριότητες."]},
+        s9:{title:'Άγχος στις παρουσιάσεις',Thinks:["Όλοι με κοιτάνε.","Θα τα χαλάσω.","Θα γελάσουν."],Feels:["Φόβος, τρέμουλο.","Ντροπή."],Says:["Δεν μπορώ.","Μην με διαλέξετε."],Does:["Αποφεύγει βλέμματα.","Διαβάζει ψιθυριστά / «κολλάει»."],Needs:["Σειρά με προαιρετική συμμετοχή & πρόβες.","Πρώτα ζευγάρια/ομάδες, μετά ολομέλεια.","Έναρξη προτάσεων & άσκηση αναπνοής."]},
+        s10:{title:'Λείπουν συχνά υλικά/εργασίες',Thinks:["Θα τιμωρηθώ έτσι κι αλλιώς.","Δύσκολες συνθήκες στο σπίτι.","Το ξέχασα."],Feels:["Καταβεβλημένος/η.","Αποφυγή."],Says:["Το έχασα.","Χάλασε ο εκτυπωτής."],Does:["Έρχεται χωρίς τετράδιο/στυλό.","Δεν παραδίδει."],Needs:["Απλό κιτ εφεδρείας (στυλό/χαρτί).","Σπαστές προθεσμίες & έλεγχος προγράμματος.","Χωρίς τιμωρία — ώρα επαναφοράς εργασιών."]}
+      }
+    };
+
+    const langSel = document.getElementById('lang');
+    const scenarioSel = document.getElementById('scenario');
+    const cards = [...document.querySelectorAll('.card')];
+
+    function setLanguage(lang){
+      const t = I18N[lang];
+      document.getElementById('appTitle').textContent = t.appTitle;
+      document.getElementById('appSub').textContent = t.appSub;
+      document.getElementById('thinksLbl').textContent = t.labels.Thinks;
+      document.getElementById('feelsLbl').textContent = t.labels.Feels;
+      document.getElementById('saysLbl').textContent = t.labels.Says;
+      document.getElementById('doesLbl').textContent = t.labels.Does;
+      document.getElementById('needsLbl').textContent = t.labels.Needs;
+      document.querySelectorAll('.pill').forEach(p=>p.textContent=t.pill);
+      document.getElementById('thinksHint').textContent = t.hints.Thinks;
+      document.getElementById('feelsHint').textContent = t.hints.Feels;
+      document.getElementById('saysHint').textContent = t.hints.Says;
+      document.getElementById('doesHint').textContent = t.hints.Does;
+      document.getElementById('needsHint').textContent = t.hints.Needs;
+
+      // rebuild scenario list
+      scenarioSel.innerHTML = '';
+      const data = DATA[lang];
+      Object.keys(data).forEach(key=>{
+        const opt = document.createElement('option');
+        opt.value = key;
+        opt.textContent = `${key.toUpperCase()} — ${data[key].title}`;
+        scenarioSel.appendChild(opt);
+      });
+    }
+
+    function populate(lang, sKey){
+      const data = DATA[lang][sKey];
+      document.title = `Interactive Empathy Map — ${data.title}`;
+      cards.forEach(card => {
+        const key = card.getAttribute('data-key');
+        const list = card.querySelector('.content ul');
+        list.innerHTML = '';
+        data[key].forEach(item => {
+          const li = document.createElement('li');
+          li.textContent = item;
+          list.appendChild(li);
+        });
+        card.classList.remove('open');
+        card.setAttribute('aria-expanded','false');
+      });
+    }
+
+    // Toggle interactions
+    function toggleCard(card){
+      const isOpen = card.classList.toggle('open');
+      card.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    }
+    cards.forEach(card => {
+      card.addEventListener('click', () => toggleCard(card));
+      card.addEventListener('keydown', (e) => {
+        if(e.key === 'Enter' || e.key === ' '){
+          e.preventDefault();
+          toggleCard(card);
+        }
+      });
+    });
+
+    document.getElementById('expandAll').addEventListener('click', () => {
+      const shouldOpen = cards.some(c => !c.classList.contains('open'));
+      cards.forEach(c => {
+        c.classList.toggle('open', shouldOpen);
+        c.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+      });
+    });
+
+    function openAll(){
+      cards.forEach(c => { c.classList.add('open'); c.setAttribute('aria-expanded','true'); });
+    }
+
+    document.getElementById('print').addEventListener('click', () => {
+      openAll();
+      setTimeout(() => window.print(), 50);
+    });
+
+    // Init
+    let currentLang = 'en';
+    setLanguage(currentLang);
+    scenarioSel.value = 's1';
+    populate(currentLang, 's1');
+
+    langSel.addEventListener('change', (e)=>{
+      currentLang = e.target.value;
+      setLanguage(currentLang);
+      scenarioSel.value = 's1';
+      populate(currentLang, 's1');
+    });
+
+    scenarioSel.addEventListener('change', (e)=>{
+      populate(currentLang, e.target.value);
+    });
+  </script>
+</body>
+</html>
